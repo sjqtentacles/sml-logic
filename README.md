@@ -35,7 +35,9 @@ binding:
 | `1` / `true`          | constant `TrueP` |                   |
 | `0` / `false`         | constant `FalseP`|                   |
 
-Variables are identifiers (a letter or `_`, then alphanumerics/`_`). So
+Variables are identifiers (a letter or `_`, then alphanumerics/`_`); a variable
+with any other name, or named `true` or `false`, is written in double quotes
+(`"p'"`), with `\"` and `\\` for a quote and a backslash. So
 `a & b | !c -> d` parses as `((a & b) | (!c)) -> d`. `pretty` round-trips:
 `parse (pretty p)` is logically equivalent to `p`.
 
@@ -94,7 +96,7 @@ Classification:
 
 Normal forms of  a <-> b :
   NNF : a & b | !a & !b
-  CNF : (a | !a) & (a | !b) & ((b | !a) & (b | !b))
+  CNF : (!a | b) & (a | !b)
   DNF : a & b | !a & !b
 
 De Morgan check:  !(a & b)  ===  !a | !b  ->  true
@@ -135,14 +137,14 @@ lib/github.com/sjqtentacles/sml-logic/
 examples/
   demo.sml     parse, truth table, classify, normal forms
 test/
-  harness.sml / test.sml                  50 reference checks
+  harness.sml / test.sml                  67 reference checks
   entry.sml / main.sml
 tools/polybuild                           Poly/ML build wrapper
 ```
 
 ## Tests
 
-50 deterministic checks: parser structure and operator precedence/associativity
+67 deterministic checks: parser structure and operator precedence/associativity
 (`! > & > | > -> > <->`, alternate spellings `~ && || => <=>`), parse errors,
 pretty-printing with minimal parentheses and a `parse ∘ pretty ∘ parse`
 round-trip, sorted/unique `vars`, `eval`, truth tables (row counts and the
