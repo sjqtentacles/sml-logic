@@ -64,6 +64,20 @@ struct
       val () = check "parse o pretty o parse = parse"
                  (List.all (fn s => parse (pretty (parse s)) = parse s) rt)
 
+      (* names `parse` cannot read bare are quoted *)
+      val () = checkString "pretty quotes a keyword name"
+                 ("\"true\" & a", pretty (And (Var "true", Var "a")))
+      val () = checkString "pretty escapes quote and backslash"
+                 ("!\"a\\\"b\\\\c\"", pretty (Not (Var "a\"b\\c")))
+      val () = checkString "pretty leaves identifiers bare" ("_x1", pretty (Var "_x1"))
+      val () = check "odd names round-trip"
+                 (List.all (fn s => (parse (pretty (Var s)) = Var s) handle Parse _ => false)
+                    ["true", "false", "p'", "", "1", "1a", "a b", "a & b", "\"", "\\",
+                     "\\\"", "a\nb", "truer"])
+      val () = checkRaises "unterminated quoted name" (fn () => parse "\"ab")
+      val () = checkRaises "quoted name ending in backslash" (fn () => parse "\"ab\\")
+      val () = checkRaises "unknown escape in quoted name" (fn () => parse "\"a\\nb\"")
+
       val () = section "vars (sorted, unique)"
       val () = checkStringList "sorted unique"
                  (["a", "b", "c"], vars (parse "c & a | b & a"))
@@ -90,6 +104,10 @@ struct
                  (#1 (hd tt) = [("a", false), ("b", false)])
       val () = check "last row all true"
                  (#1 (List.last tt) = [("a", true), ("b", true)])
+      val () = check "rows count up in binary"
+                 (List.map (List.map #2 o #1) (truthTable (parse "a & b & c"))
+                  = List.tabulate (8, fn r => [r div 4 = 1, r div 2 mod 2 = 1, r mod 2 = 1]))
+      val () = check "no variables: one row" (truthTable TrueP = [([], true)])
 
       val () = section "decision procedures"
       val () = checkBool "a -> a tautology"     (true,  isTautology (parse "a -> a"))
@@ -100,6 +118,16 @@ struct
       val () = checkBool "a & !a unsatisfiable"  (false, isSatisfiable (parse "a & !a"))
       val () = checkBool "Peirce's law tautology"
                  (true, isTautology (parse "((a -> b) -> a) -> a"))
+
+      (* 40 variables: only possible by stopping at the first witness (2^40
+         rows neither fit in memory nor in a 32-bit int) *)
+      fun big opr = List.foldl opr (Var "y") (List.tabulate (39, fn i => Var ("x" ^ Int.toString i)))
+      fun answers name (expected, f) =
+        checkBool name (expected, f () handle Overflow => not expected)
+      val () = answers "40-variable | satisfiable" (true, fn () => isSatisfiable (big Or))
+      val () = answers "40-variable | not contradiction" (false, fn () => isContradiction (big Or))
+      val () = answers "40-variable & not tautology" (false, fn () => isTautology (big And))
+      val () = answers "40-variable | and & not equiv" (false, fn () => equiv (big Or) (big And))
 
       val () = section "equiv"
       val () = check "De Morgan AND" (equiv (parse "!(a & b)") (parse "!a | !b"))
@@ -123,6 +151,17 @@ struct
                  (List.all (fn s => equiv (parse s) (toCNF (parse s))) cnfForms)
       val () = check "CNF result is in CNF shape"
                  (List.all (fn s => isCNF (toCNF (parse s))) cnfForms)
+
+      (* n variables chained with <-> need 2^(n-1) clauses *)
+      fun clauses (And (a, b)) = clauses a + clauses b
+        | clauses _ = 1
+      val chain4 = parse "a <-> b <-> c <-> d"
+      val () = checkString "CNF of a <-> b" ("(!a | b) & (a | !b)", pretty (toCNF (parse "a <-> b")))
+      val () = checkInt "CNF of a 4-variable <-> chain" (8, clauses (toCNF chain4))
+      val () = checkInt "CNF of its negation" (8, clauses (toCNF (Not chain4)))
+      val () = check "those CNFs preserve truth tables"
+                 (equiv chain4 (toCNF chain4) andalso equiv (Not chain4) (toCNF (Not chain4))
+                  andalso isCNF (toCNF chain4) andalso isCNF (toCNF (Not chain4)))
 
       val () = section "DNF"
       val dnfForms = ["a & (b | c)", "(a | b) & (c | d)", "a <-> b", "!(a & b) & c"]
