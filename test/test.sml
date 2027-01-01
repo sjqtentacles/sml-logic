@@ -167,6 +167,9 @@ struct
       val dnfForms = ["a & (b | c)", "(a | b) & (c | d)", "a <-> b", "!(a & b) & c"]
       val () = check "DNF preserves truth tables"
                  (List.all (fn s => equiv (parse s) (toDNF (parse s))) dnfForms)
+
+      (* the exhaustive small-scope suite and the newer functions *)
+      val () = MoreTests.run ()
     in
       Harness.run ()
     end
